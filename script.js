@@ -5,6 +5,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const container = document.querySelector('.container');
     const btn = document.querySelector('.btn');
 
+    // Status UI elements
+    const dateEl = document.querySelector('#date-info .text');
+    const timeEl = document.querySelector('#time-info .text');
+    const locationEl = document.querySelector('#location-info .text');
+
     let particles = [];
     let mouse = {
         x: null,
@@ -13,16 +18,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     function resize() {
+        if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
         canvas.width = rect.width * window.devicePixelRatio;
         canvas.height = rect.height * window.devicePixelRatio;
         ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
     }
-
-    window.addEventListener('resize', () => {
-        resize();
-        init();
-    });
 
     class Particle {
         constructor(x, y) {
@@ -83,7 +84,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const width = rect.width;
         const height = rect.height;
 
-        // Draw text to read pixel data
         ctx.fillStyle = 'white';
         ctx.font = 'bold 60px Outfit';
         ctx.textAlign = 'center';
@@ -93,7 +93,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const textCoordinates = ctx.getImageData(0, 0, canvas.width, canvas.height);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Scan pixels
         const gap = 4;
         for (let y = 0, y2 = textCoordinates.height; y < y2; y += gap) {
             for (let x = 0, x2 = textCoordinates.width; x < x2; x += gap) {
@@ -115,11 +114,50 @@ document.addEventListener('DOMContentLoaded', async () => {
         requestAnimationFrame(animate);
     }
 
+    // Status Bar Logic
+    function updateDateTime() {
+        const now = new Date();
+        const dateOptions = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' };
+        dateEl.textContent = now.toLocaleDateString(undefined, dateOptions);
+        timeEl.textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    async function initLocation() {
+        if ("geolocation" in navigator) {
+            navigator.geolocation.getCurrentPosition(async (position) => {
+                const { latitude, longitude } = position.coords;
+                try {
+                    // Reverse Geocoding using BigDataCloud's free API
+                    const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
+                    const data = await response.json();
+                    const city = data.city || data.locality || "Unknown City";
+                    const country = data.countryName || "";
+                    locationEl.textContent = `${city}${country ? ', ' + country : ''}`;
+                } catch (err) {
+                    locationEl.textContent = `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`;
+                }
+            }, () => {
+                locationEl.textContent = "Location Denied";
+            });
+        } else {
+            locationEl.textContent = "Geolocation Unavail.";
+        }
+    }
+
+    // Initialize
     resize();
     init();
     animate();
+    updateDateTime();
+    setInterval(updateDateTime, 1000);
+    initLocation();
 
-    // Interactions
+    // Event Listeners
+    window.addEventListener('resize', () => {
+        resize();
+        init();
+    });
+
     window.addEventListener('mousemove', (event) => {
         const rect = canvas.getBoundingClientRect();
         mouse.x = event.clientX - rect.left;
@@ -130,19 +168,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         particles.forEach(p => p.burst());
     });
 
-    // Subtle parallax effect for the container
     document.addEventListener('mousemove', (e) => {
         const x = (window.innerWidth / 2 - e.pageX) / 60;
         const y = (window.innerHeight / 2 - e.pageY) / 60;
         container.style.transform = `translate(${x}px, ${y}px)`;
     });
 
-    // Button interaction
     btn.addEventListener('click', (e) => {
         e.preventDefault();
         particles.forEach(p => p.burst());
         setTimeout(() => {
-            alert('Welcome to the interactive world!');
+            alert('Welcome to the v3.0 interactive experience!');
         }, 500);
     });
 });
